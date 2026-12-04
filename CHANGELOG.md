@@ -1,5 +1,11 @@
 # 更新日志
 
+## v1.2.3
+
+- **修复手机端无法滑动**：手机断点原用 `height:auto+min-height:100vh+overflow:visible` 依赖宿主滚动，但插件页容器 `h-full+overflow:hidden` 自己不滚 → 卡死。改为仿 wenda v1.5.8 的内部滚动：root 锁 `height:100%+overflow:hidden`，main 用 `flex:1 1 auto+min-height:0+overflow-y:auto`（含 iOS 惯性滚动与 overscroll 穿透阻止）。桌面 main 补 `min-height:0`。
+- 新增响应式守卫 `.workbuddy/tools/check-xiuxian-responsive.mjs`，锁住滚动不变量防退化。
+- 浏览器实测验证：390×760 手机视口下 main.scrollHeight=4369 / clientHeight=760，scrollTop 可达 3609，内容滚到底部正常。
+
 ## v1.2.2
 
 - **四维度答题统计**：历史全局 / 历史本群 / 当日全局 / 当日本群。统计按「群 ID + 日期」分桶存储，跨日自动把当日并入历史；旧 stats.json（顶层计数字段）平滑迁移为历史全局，不丢数据。聊天「答题状态」展示四维度，控制台总览可下拉选群查看。

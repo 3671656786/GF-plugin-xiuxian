@@ -20,7 +20,7 @@ const CSS = `.xx-admin{--ink:#0b1220;--text:#0f172a;--heading:#1e293b;--muted:#6
 .xx-admin .nav-item{display:flex;align-items:center;gap:8px;width:100%;padding:10px 12px;border-radius:12px;border:1px solid transparent;background:transparent;color:#334155d1;font:inherit;font-size:13px;font-weight:600;text-align:left;cursor:pointer;transition:.2s;min-height:44px}
 .xx-admin .nav-item:hover{background:#ffffff73;color:var(--heading)}
 .xx-admin .nav-item.active{background:#14b8a633;border-color:rgba(45,212,191,.4);color:#0f766e}
-.xx-admin .main{flex:1;min-width:0;overflow:auto;padding:20px 22px 28px}
+.xx-admin .main{flex:1 1 auto;min-width:0;min-height:0;overflow:auto;padding:20px 22px 28px}
 .xx-admin .page-title{margin:0 0 4px;font-weight:800;font-size:1.45rem;color:var(--heading)}
 .xx-admin .page-sub{margin:0 0 16px;font-size:12px;color:var(--muted)}
 .xx-admin .btn{font:inherit;font-size:13px;font-weight:600;border-radius:var(--radius-sm);padding:9px 13px;cursor:pointer;transition:.2s;min-height:44px}
@@ -71,9 +71,12 @@ const CSS = `.xx-admin{--ink:#0b1220;--text:#0f172a;--heading:#1e293b;--muted:#6
 @media(max-width:1280px){.xx-admin .stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:1180px){.xx-admin .main{padding:16px}}
 @media(max-width:820px){
-  .xx-admin{flex-direction:column;height:auto;min-height:100vh;overflow:visible}
+  /* 插件页宿主 PluginHostPage 容器 h-full+overflow:hidden 自己不滚，
+     插件必须内部滚动——root 锁 100%+overflow:hidden，main 自己 overflow-y:auto。
+     旧写法 height:auto+min-height:100vh+overflow:visible 依赖宿主滚动 → 手机端滚不动（仿 wenda v1.5.8 修复）。 */
+  .xx-admin{flex-direction:column;width:100%;max-width:100%;height:100%;min-height:0;max-height:none;overflow:hidden}
   .xx-admin .sidebar{display:none}
-  .xx-admin .main{overflow:visible;padding:14px 12px calc(var(--mobile-nav-h) + var(--safe-bottom) + 1.75rem)}
+  .xx-admin .main{flex:1 1 auto;min-width:0;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:14px 12px calc(var(--mobile-nav-h) + var(--safe-bottom) + 1.75rem)}
   .xx-admin .page-title{font-size:1.2rem}
   .xx-admin .mobile-tabbar{position:fixed;left:1rem;right:1rem;bottom:calc(.75rem + var(--safe-bottom));z-index:40;display:flex;border-radius:1.25rem;padding:.45rem;gap:.25rem;justify-content:space-around;background:#ffffff47;backdrop-filter:blur(20px);border:1px solid rgba(255,255,255,.42)}
   .xx-admin .mobile-tab{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:0;background:transparent;border-radius:.9rem;padding:.6rem .25rem;min-height:44px;font:inherit;font-size:10px;font-weight:600;color:#64748b;cursor:pointer}
@@ -411,7 +414,7 @@ function UpdatePanel({ api, 提示, 版本 }) {
     : 刚结束 ? (progress?.错误 || `${progress?.阶段} · ${progress?.说明 || ''}`)
       : '当前没有进行中的更新';
 
-  const 当前版 = 版本 || info?.当前版本 || '1.2.2';
+  const 当前版 = 版本 || info?.当前版本 || '1.2.3';
   const 有新版 = !!(check?.版本 && check.版本 !== 当前版);
 
   return h('div', null,

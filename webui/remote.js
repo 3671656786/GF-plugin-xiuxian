@@ -330,7 +330,7 @@ function UpdatePanel({ api, 提示, 版本 }) {
 
   return h('div', null,
     h('h1', { className: 'page-title' }, '在线更新'),
-    h('p', { className: 'page-sub' }, `当前版本 v${版本 || info?.当前版本 || '1.1.2'} · 官方签名验证`),
+    h('p', { className: 'page-sub' }, `当前版本 v${版本 || info?.当前版本 || '1.1.3'} · 官方签名验证`),
 
     // 实时进度条
     h('div', { className: 'panel' },

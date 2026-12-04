@@ -315,6 +315,7 @@ function UpdatePanel({ api, 提示, 版本 }) {
   const [busy, setBusy] = useState(false);
   const [sign, setSign] = useState(null);
   const [progress, setProgress] = useState(null);
+  const [跟踪更新, set跟踪更新] = useState(false);
 
   const 载入 = useCallback(async () => {
     const r = await api('/update/status');
@@ -323,38 +324,48 @@ function UpdatePanel({ api, 提示, 版本 }) {
   }, [api, 提示]);
   useEffect(() => { 载入(); }, [载入]);
 
-  // 实时进度轮询：更新进行中时每 800ms 拉一次
+  // 实时进度轮询（仿 wenda 400ms）：
+  // 关键坑——安装后后端可能还没把状态置为「进行中」，若首轮拉到旧的 false 就停止，
+  // 进度条会永远卡住。改用「跟踪更新」显式启动，强制连续轮询直到看到完成/失败或超时。
   useEffect(() => {
+    if (!跟踪更新) return;
     let 活着 = true;
     let timer = null;
+    let 次数 = 0;
     const 拉 = async () => {
       const r = await api('/update/progress');
       if (!活着) return;
       if (r.ok) setProgress(r.data);
-      if (r.ok && r.data?.进行中) timer = setTimeout(拉, 800);
+      次数 += 1;
+      const 已结束 = r.ok && !r.data?.进行中 && /完成|失败/.test(r.data?.阶段 || '');
+      if (!已结束 && 次数 < 150) timer = setTimeout(拉, 400); // 最多 ~60 秒
+      else set跟踪更新(false);
     };
     拉();
     return () => { 活着 = false; if (timer) clearTimeout(timer); };
-  }, [api]);
+  }, [跟踪更新, api]);
 
   const 安装 = async (acceptRisk) => {
     setBusy(true);
     const r = await api('/update/install', 'POST', { version: check?.版本, acceptRisk });
     setBusy(false);
     if (r.ok && r.需要风险确认) 提示('签名未通过，请确认风险后再更新', false);
-    else 提示(r.ok ? '更新已开始，稍后自动重载' : r.error, r.ok);
-    const p = await api('/update/progress');
-    if (p.ok) setProgress(p.data);
+    else 提示(r.ok ? '更新已开始，正在跟踪进度…' : r.error, r.ok);
+    if (r.ok && !r.需要风险确认) set跟踪更新(true); // 启动强制轮询，避免首轮状态未就绪就停
   };
 
-  // 只有「进行中」才显示实时进度；历史完成的 status 会残留百分比/说明，必须清掉，
-  // 否则更新页一打开就显示旧的「已更新到 v1.1.2」满格进度条（用户反馈的 bug）。
+  // 进行中显示实时进度；完成/失败后 8 秒内保留完成态（仿 wenda，让用户看到结果）；
+  // 更早的历史 status 一律不显示，避免打开页面就看到旧的满格进度条。
   const 进行中 = !!progress?.进行中;
-  const 百分比 = 进行中 ? Math.max(0, Math.min(100, Number(progress?.百分比 || 0))) : 0;
-  const 进度状态 = 进行中 ? (progress?.阶段 || '') : '';
-  const 进度说明 = 进行中 ? (progress?.说明 || `${进度状态} · ${百分比}%`) : '当前没有进行中的更新';
+  const 刚结束 = !进行中 && /完成|失败/.test(progress?.阶段 || '') && (Date.now() - Number(progress?.更新时间 || 0)) < 8000;
+  const 显示进度 = 进行中 || 刚结束;
+  const 百分比 = 显示进度 ? Math.max(0, Math.min(100, Number(progress?.百分比 || 0))) : 0;
+  const 进度状态 = 显示进度 ? (progress?.阶段 || '') : '';
+  const 进度说明 = 进行中 ? (progress?.说明 || `${进度状态} · ${百分比}%`)
+    : 刚结束 ? (progress?.错误 || `${progress?.阶段} · ${progress?.说明 || ''}`)
+      : '当前没有进行中的更新';
 
-  const 当前版 = 版本 || info?.当前版本 || '1.2.0';
+  const 当前版 = 版本 || info?.当前版本 || '1.2.1';
   const 有新版 = !!(check?.版本 && check.版本 !== 当前版);
 
   return h('div', null,
@@ -401,9 +412,9 @@ function UpdatePanel({ api, 提示, 版本 }) {
     ),
 
     // 实时进度（仅进行中显示）
-    (进行中 || (进度状态 === '失败')) && h('div', { className: 'panel', style: { marginTop: 14 } },
+    显示进度 && h('div', { className: 'panel', style: { marginTop: 14 } },
       h('h3', null, '更新进度'),
-      h('div', { className: 'progress' + (进度状态 === '失败' ? ' fail' : '') },
+      h('div', { className: 'progress' + (进度状态 === '失败' ? ' fail' : 进度状态 === '完成' ? ' done' : '') },
         h('i', { style: { width: 百分比 + '%' } })),
       h('div', { className: 'quote' }, 进度说明)
     ),

@@ -45,12 +45,19 @@ const CSS = `.xx-admin{--ink:#0b1220;--text:#0f172a;--heading:#1e293b;--muted:#6
 .xx-admin input:focus,.xx-admin select:focus,.xx-admin textarea:focus{box-shadow:0 0 0 2px #14b8a647}
 .xx-admin .toast{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:60;padding:10px 18px;border-radius:12px;font-size:13px;font-weight:600;color:#fff;box-shadow:0 10px 30px #0f172a33;max-width:90vw}
 .xx-admin .toast.ok{background:#059669}.xx-admin .toast.fail{background:#dc2626}
-.xx-admin .login{display:flex;align-items:center;justify-content:center;min-height:100vh;padding:20px}
+.xx-admin.login-wrap{display:block;min-height:100vh;width:100%;overflow:auto}
+.xx-admin .login{display:flex;align-items:center;justify-content:center;min-height:100vh;width:100%;padding:20px}
 .xx-admin .login .card{background:#ffffff8c;border:1px solid rgba(255,255,255,.5);border-radius:18px;padding:28px;width:min(400px,92vw);backdrop-filter:blur(18px)}
 .xx-admin .login input{width:100%;margin:12px 0;font-size:16px;min-height:44px}
 .xx-admin .mobile-tabbar{display:none}
 .xx-admin .switch{display:inline-flex;align-items:center;gap:8px;cursor:pointer;min-height:44px}
 .xx-admin .switch input{width:38px;height:22px;accent-color:var(--accent);min-height:0}
+.xx-admin .progress{height:10px;border-radius:999px;background:#0f172a12;overflow:hidden;border:1px solid rgba(255,255,255,.35);margin:10px 0}
+.xx-admin .progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),#2dd4bf);transition:width .3s}
+.xx-admin .progress.fail>i{background:linear-gradient(90deg,#b91c1c,#dc2626)}
+.xx-admin .progress.done>i{background:linear-gradient(90deg,#047857,#10b981)}
+.xx-admin .sign-ok{color:var(--ok);font-weight:700}
+.xx-admin .sign-warn{color:var(--warn);font-weight:700}
 @media(max-width:1280px){.xx-admin .stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:1180px){.xx-admin .main{padding:16px}}
 @media(max-width:820px){
@@ -139,7 +146,7 @@ export default function XiuxianConsole(props) {
   };
 
   if (!已登录) {
-    return h('div', { className: 'xx-admin' }, h('style', null, CSS),
+    return h('div', { className: 'xx-admin login-wrap' }, h('style', null, CSS),
       h('div', { className: 'login' },
         h('div', { className: 'card' },
           h('h2', { className: 'page-title' }, '修仙答题助手'),
@@ -182,8 +189,12 @@ export default function XiuxianConsole(props) {
           h('span', { className: 'label' }, label), h('span', { className: 'value' }, String(v))))
       ),
       h('div', { className: 'panel' },
-        h('h3', null, '题库文件'),
-        (数据?.题库文件?.length ? 数据.题库文件 : ['（还没有题库文件）']).map((f, i) => h('div', { className: 'quote', key: i }, f)),
+        h('h3', null, '题库状态'),
+        (数据?.题库数 || 0) > 0
+          ? h('div', { className: 'quote', style: { color: 'var(--ok)' } }, `✓ 已检测到题库：${数据.题库数} 题`)
+          : h('div', { className: 'quote', style: { color: 'var(--warn)' } },
+            '⚠ 未检测到题库。请把题库 json 放到插件目录 data/ 下（发布包不含题库），然后点「重载题库」。'),
+        (数据?.题库文件?.length ? 数据.题库文件 : ['（没有题库文件）']).map((f, i) => h('div', { className: 'quote', key: i }, f)),
         (数据?.题库错误?.length ? h('div', { className: 'quote' }, '⚠ ' + 数据.题库错误.join('；')) : null),
         h('div', { className: 'row' },
           h('button', { className: 'btn btn-ghost', onClick: 刷新 }, '刷新'),
@@ -280,6 +291,8 @@ function UpdatePanel({ api, 提示, 版本 }) {
   const [check, setCheck] = useState(null);
   const [源, set源] = useState('');
   const [busy, setBusy] = useState(false);
+  const [sign, setSign] = useState(null);
+  const [progress, setProgress] = useState(null);
 
   const 载入 = useCallback(async () => {
     const r = await api('/update/status');
@@ -288,23 +301,73 @@ function UpdatePanel({ api, 提示, 版本 }) {
   }, [api, 提示]);
   useEffect(() => { 载入(); }, [载入]);
 
+  // 实时进度轮询：更新进行中时每 800ms 拉一次
+  useEffect(() => {
+    let 活着 = true;
+    let timer = null;
+    const 拉 = async () => {
+      const r = await api('/update/progress');
+      if (!活着) return;
+      if (r.ok) setProgress(r.data);
+      if (r.ok && r.data?.进行中) timer = setTimeout(拉, 800);
+    };
+    拉();
+    return () => { 活着 = false; if (timer) clearTimeout(timer); };
+  }, [api]);
+
+  const 安装 = async (acceptRisk) => {
+    setBusy(true);
+    const r = await api('/update/install', 'POST', { version: check?.版本, acceptRisk });
+    setBusy(false);
+    if (r.ok && r.需要风险确认) 提示('签名未通过，请确认风险后再更新', false);
+    else 提示(r.ok ? '更新已开始，稍后自动重载' : r.error, r.ok);
+    const p = await api('/update/progress');
+    if (p.ok) setProgress(p.data);
+  };
+
+  const 百分比 = Math.max(0, Math.min(100, Number(progress?.百分比 || 0)));
+  const 进度状态 = progress?.阶段 || '';
+
   return h('div', null,
     h('h1', { className: 'page-title' }, '在线更新'),
-    h('p', { className: 'page-sub' }, `当前版本 v${版本 || info?.当前版本 || '1.1.1'} · 官方签名验证`),
+    h('p', { className: 'page-sub' }, `当前版本 v${版本 || info?.当前版本 || '1.1.2'} · 官方签名验证`),
+
+    // 实时进度条
     h('div', { className: 'panel' },
+      h('h3', null, '更新进度'),
+      h('div', { className: 'progress' + (进度状态 === '失败' ? ' fail' : 进度状态 === '完成' ? ' done' : '') },
+        h('i', { style: { width: 百分比 + '%' } })),
+      h('div', { className: 'quote' },
+        progress?.进行中
+          ? `${进度状态} · ${百分比}% · ${progress.说明 || ''}`
+          : (progress?.说明 || (progress?.阶段 ? `${进度状态} · ${百分比}%` : '当前没有进行中的更新'))
+      )
+    ),
+
+    h('div', { className: 'panel', style: { marginTop: 14 } },
       h('h3', null, '检查版本'),
       h('div', { className: 'row' },
         h('button', { className: 'btn btn-solid', disabled: busy, onClick: async () => {
           setBusy(true);
           const r = await api('/update/check', 'POST');
           setBusy(false);
-          if (r.ok) { setCheck(r.data); 提示(r.data.版本 ? `最新 v${r.data.版本}` : '检查完成'); }
+          if (r.ok) { setCheck(r.data); setSign(r.data?.签名 || null); 提示(r.data.版本 ? `最新 v${r.data.版本}` : '检查完成'); }
           else 提示(r.error, false);
-        } }, busy ? '检查中…' : '检查更新')
+        } }, busy ? '检查中…' : '检查更新'),
+        check?.版本 && h('button', { className: 'btn btn-ghost', disabled: busy, onClick: async () => {
+          setBusy(true);
+          const r = await api('/update/verify', 'POST', { version: check.版本 });
+          setBusy(false);
+          if (r.ok) { setSign(r.data); 提示(r.data?.官方已验证 ? '官方签名已验证' : '签名未通过', !!r.data?.官方已验证); }
+          else 提示(r.error, false);
+        } }, '验证签名')
       ),
-      check && h('div', { className: 'quote', style: { marginTop: 12 } },
-        check.签名?.官方已验证 ? '✓ 官方签名已验证' : `⚠ 签名：${check.签名?.原因 || '未验证'}`)
+      sign && h('div', { className: 'quote', style: { marginTop: 12 } },
+        sign.官方已验证
+          ? h('span', { className: 'sign-ok' }, `✓ 官方签名已验证（提交 ${String(sign.sha || '').slice(0, 7)}）`)
+          : h('span', { className: 'sign-warn' }, `⚠ 签名：${sign.原因 || '未验证'}`))
     ),
+
     h('div', { className: 'panel', style: { marginTop: 14 } },
       h('h3', null, '下载源'),
       h('div', { className: 'row' },
@@ -316,22 +379,13 @@ function UpdatePanel({ api, 提示, 版本 }) {
         } }, '保存')
       )
     ),
+
     check?.版本 && h('div', { className: 'panel', style: { marginTop: 14 } },
       h('h3', null, `安装 v${check.版本}`),
       h('div', { className: 'quote' }, '更新会替换插件文件并自动重载，题库与数据不会丢失。'),
       h('div', { className: 'row' },
-        h('button', { className: 'btn btn-solid', disabled: busy, onClick: async () => {
-          setBusy(true);
-          const r = await api('/update/install', 'POST', { version: check.版本 });
-          setBusy(false);
-          if (r.ok && r.需要风险确认) 提示('签名未通过，请确认风险后再更新', false);
-          else 提示(r.ok ? '更新已开始，稍后自动重载' : r.error, r.ok);
-        } }, busy ? '更新中…' : '确认更新'),
-        h('button', { className: 'btn btn-danger', disabled: busy, onClick: async () => {
-          setBusy(true);
-          const r = await api('/update/install', 'POST', { version: check.版本, acceptRisk: true });
-          setBusy(false); 提示(r.ok ? '更新已开始（已确认风险）' : r.error, r.ok);
-        } }, '承担风险更新')
+        h('button', { className: 'btn btn-solid', disabled: busy, onClick: () => 安装(false) }, busy ? '更新中…' : '确认更新'),
+        h('button', { className: 'btn btn-danger', disabled: busy, onClick: () => 安装(true) }, '承担风险更新')
       )
     )
   );

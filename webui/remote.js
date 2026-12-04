@@ -27,6 +27,8 @@ const CSS = `.xx-admin{--ink:#0b1220;--text:#0f172a;--heading:#1e293b;--muted:#6
 .xx-admin .btn:hover:not(:disabled){transform:translateY(-1px)}
 .xx-admin .btn:disabled{opacity:.5;cursor:not-allowed}
 .xx-admin .btn-ghost{background:transparent;border:1px solid rgba(255,255,255,.55);color:#0f766e}
+.xx-admin .btn-secondary{background:#fff3;border:1px solid rgba(255,255,255,.4);color:var(--text)}
+.xx-admin .chip.group{background:rgba(224,242,254,.75);color:#0369a1}
 .xx-admin .btn-solid{background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#fff;border:0}
 .xx-admin .btn-danger{background:#dc26261f;border:1px solid #dc262655;color:var(--fail)}
 .xx-admin .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:14px}
@@ -58,6 +60,8 @@ const CSS = `.xx-admin{--ink:#0b1220;--text:#0f172a;--heading:#1e293b;--muted:#6
 .xx-admin .progress.done>i{background:linear-gradient(90deg,#047857,#10b981)}
 .xx-admin .sign-ok{color:var(--ok);font-weight:700}
 .xx-admin .sign-warn{color:var(--warn);font-weight:700}
+.xx-admin .helpbox{background:linear-gradient(135deg,#0f766e14,#0d948814);border:1px solid #0f766e33;border-radius:12px;padding:12px 14px;font-size:12px;line-height:1.8;color:var(--heading)}
+.xx-admin .helpbox .pathline{display:block;padding:5px 10px;margin:5px 0;background:#0f172a0d;border-radius:8px;font-family:var(--mono);font-size:12px;color:var(--accent);word-break:break-all;min-height:28px}
 @media(max-width:1280px){.xx-admin .stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:1180px){.xx-admin .main{padding:16px}}
 @media(max-width:820px){
@@ -189,11 +193,18 @@ export default function XiuxianConsole(props) {
           h('span', { className: 'label' }, label), h('span', { className: 'value' }, String(v))))
       ),
       h('div', { className: 'panel' },
-        h('h3', null, '题库状态'),
+        h('h3', null, '题库放置位置（重要）'),
+        h('div', { className: 'helpbox' },
+          h('div', null, '题库文件不随插件发布，需手动放置。放到以下任一位置均可（插件会自动扫描两处）：'),
+          h('div', { className: 'pathline' }, '① 插件目录：plugins/GF-plugin-xiuxian/data/'),
+          h('div', { className: 'pathline' }, '② 账号数据目录：data/<你的账号>/  （即 ctx.dataPath 根目录）'),
+          h('div', null, '文件名必须以 xiuxian_title 开头，如 xiuxian_title.json、xiuxian_title_2.dat；可放多个，扩展名 .json / .dat 都按 JSON 解析。'),
+          h('div', null, '放好后点右下角「重载题库」。')
+        ),
+        h('h3', { style: { marginTop: 14 } }, '题库状态'),
         (数据?.题库数 || 0) > 0
           ? h('div', { className: 'quote', style: { color: 'var(--ok)' } }, `✓ 已检测到题库：${数据.题库数} 题`)
-          : h('div', { className: 'quote', style: { color: 'var(--warn)' } },
-            '⚠ 未检测到题库。请把题库 json 放到插件 data/ 目录，文件名以 xiuxian_title 开头（可多个，发布包不含题库），然后点「重载题库」。'),
+          : h('div', { className: 'quote', style: { color: 'var(--warn)' } }, '⚠ 未检测到题库，请按上方说明放置后重载。'),
         (数据?.题库文件?.length ? 数据.题库文件 : ['（没有题库文件）']).map((f, i) => h('div', { className: 'quote', key: i }, f)),
         (数据?.题库错误?.length ? h('div', { className: 'quote' }, '⚠ ' + 数据.题库错误.join('；')) : null),
         h('div', { className: 'row' },
@@ -325,27 +336,28 @@ function UpdatePanel({ api, 提示, 版本 }) {
     if (p.ok) setProgress(p.data);
   };
 
-  const 百分比 = Math.max(0, Math.min(100, Number(progress?.百分比 || 0)));
-  const 进度状态 = progress?.阶段 || '';
+  // 只有「进行中」才显示实时进度；历史完成的 status 会残留百分比/说明，必须清掉，
+  // 否则更新页一打开就显示旧的「已更新到 v1.1.2」满格进度条（用户反馈的 bug）。
+  const 进行中 = !!progress?.进行中;
+  const 百分比 = 进行中 ? Math.max(0, Math.min(100, Number(progress?.百分比 || 0))) : 0;
+  const 进度状态 = 进行中 ? (progress?.阶段 || '') : '';
+  const 进度说明 = 进行中 ? (progress?.说明 || `${进度状态} · ${百分比}%`) : '当前没有进行中的更新';
+
+  const 当前版 = 版本 || info?.当前版本 || '1.1.7';
+  const 有新版 = !!(check?.版本 && check.版本 !== 当前版);
 
   return h('div', null,
     h('h1', { className: 'page-title' }, '在线更新'),
-    h('p', { className: 'page-sub' }, `当前版本 v${版本 || info?.当前版本 || '1.1.6'} · 官方签名验证`),
+    h('p', { className: 'page-sub' }, '检查 GitHub Release · 官方签名验证 · 备份回滚'),
 
-    // 实时进度条
+    // 版本检查（仿 wenda：版本徽章 + 检查/安装按钮）
     h('div', { className: 'panel' },
-      h('h3', null, '更新进度'),
-      h('div', { className: 'progress' + (进度状态 === '失败' ? ' fail' : 进度状态 === '完成' ? ' done' : '') },
-        h('i', { style: { width: 百分比 + '%' } })),
-      h('div', { className: 'quote' },
-        progress?.进行中
-          ? `${进度状态} · ${百分比}% · ${progress.说明 || ''}`
-          : (progress?.说明 || (progress?.阶段 ? `${进度状态} · ${百分比}%` : '当前没有进行中的更新'))
-      )
-    ),
-
-    h('div', { className: 'panel', style: { marginTop: 14 } },
-      h('h3', null, '检查版本'),
+      h('h3', null, '版本检查'),
+      h('div', { className: 'row' },
+        h('span', { className: 'chip' }, `当前 v${当前版}`),
+        h('span', { className: 'chip group' }, `最新 ${check?.版本 ? 'v' + check.版本 : '—'}`),
+        h('span', { className: `chip ${有新版 ? 'warn' : 'ok'}` }, check ? (有新版 ? '发现新版本' : '已是最新') : '未检查')
+      ),
       h('div', { className: 'row' },
         h('button', { className: 'btn btn-solid', disabled: busy, onClick: async () => {
           setBusy(true);
@@ -354,6 +366,7 @@ function UpdatePanel({ api, 提示, 版本 }) {
           if (r.ok) { setCheck(r.data); setSign(r.data?.签名 || null); 提示(r.data.版本 ? `最新 v${r.data.版本}` : '检查完成'); }
           else 提示(r.error, false);
         } }, busy ? '检查中…' : '检查更新'),
+        h('button', { className: 'btn btn-secondary', disabled: busy || !有新版, onClick: () => 安装(false) }, '安装更新'),
         check?.版本 && h('button', { className: 'btn btn-ghost', disabled: busy, onClick: async () => {
           setBusy(true);
           const r = await api('/update/verify', 'POST', { version: check.版本 });
@@ -362,10 +375,26 @@ function UpdatePanel({ api, 提示, 版本 }) {
           else 提示(r.error, false);
         } }, '验证签名')
       ),
-      sign && h('div', { className: 'quote', style: { marginTop: 12 } },
-        sign.官方已验证
-          ? h('span', { className: 'sign-ok' }, `✓ 官方签名已验证（提交 ${String(sign.sha || '').slice(0, 7)}）`)
-          : h('span', { className: 'sign-warn' }, `⚠ 签名：${sign.原因 || '未验证'}`))
+      check?.版本 && h('div', { className: 'quote', style: { marginTop: 12 } },
+        `发布时间：${String(check.发布时间 || '—').slice(0, 10)}　包大小：${check.资产大小 ? Math.round(check.资产大小 / 1024) + ' KB' : '—'}`)
+    ),
+
+    // 官方签名（仿 wenda 独立卡片 + chip）
+    h('div', { className: 'panel', style: { marginTop: 14 } },
+      h('h3', null, '官方签名'),
+      sign
+        ? h('div', { className: 'row' },
+          h('span', { className: `chip ${sign.官方已验证 ? 'ok' : 'warn'}` }, sign.官方已验证 ? 'GitHub 已验证官方签名' : '官方签名未通过'),
+          h('span', { className: 'quote' }, sign.官方已验证 ? `提交 ${String(sign.sha || '').slice(0, 7)}` : (sign.原因 || '')))
+        : h('div', { className: 'quote' }, '点「检查更新」或「验证签名」后显示签名信息。')
+    ),
+
+    // 实时进度（仅进行中显示）
+    (进行中 || (进度状态 === '失败')) && h('div', { className: 'panel', style: { marginTop: 14 } },
+      h('h3', null, '更新进度'),
+      h('div', { className: 'progress' + (进度状态 === '失败' ? ' fail' : '') },
+        h('i', { style: { width: 百分比 + '%' } })),
+      h('div', { className: 'quote' }, 进度说明)
     ),
 
     h('div', { className: 'panel', style: { marginTop: 14 } },
@@ -377,10 +406,11 @@ function UpdatePanel({ api, 提示, 版本 }) {
           const r = await api('/update/source', 'POST', { source: 源 });
           提示(r.ok ? '下载源已切换' : r.error, r.ok); 载入();
         } }, '保存')
-      )
+      ),
+      h('div', { className: 'quote', style: { marginTop: 10 } }, `发布页：github.com/${info?.仓库 || '3671656786/GF-plugin-xiuxian'}/releases`)
     ),
 
-    check?.版本 && h('div', { className: 'panel', style: { marginTop: 14 } },
+    有新版 && h('div', { className: 'panel', style: { marginTop: 14 } },
       h('h3', null, `安装 v${check.版本}`),
       h('div', { className: 'quote' }, '更新会替换插件文件并自动重载，题库与数据不会丢失。'),
       h('div', { className: 'row' },

@@ -206,12 +206,13 @@ export default function XiuxianConsole(props) {
           ? h('div', { className: 'quote', style: { color: 'var(--ok)' } }, `✓ 已检测到题库：${数据.题库数} 题`)
           : h('div', { className: 'quote', style: { color: 'var(--warn)' } }, '⚠ 未检测到题库，请按上方说明放置后重载。'),
         (数据?.题库文件?.length ? 数据.题库文件 : ['（没有题库文件）']).map((f, i) => h('div', { className: 'quote', key: i }, f)),
+        (数据?.已复制题库 ? h('div', { className: 'quote', style: { color: 'var(--ok)' } }, `✓ 已自动复制 ${数据.已复制题库} 个题库到插件 data 目录`) : null),
         (数据?.题库错误?.length ? h('div', { className: 'quote' }, '⚠ ' + 数据.题库错误.join('；')) : null),
         h('div', { className: 'row' },
           h('button', { className: 'btn btn-ghost', onClick: 刷新 }, '刷新'),
           h('button', { className: 'btn btn-solid', onClick: async () => {
             const r = await api('/reload-bank', 'POST');
-            提示(r.ok ? `已重载 ${r.data.题目数} 题` : r.error, r.ok); 刷新();
+            提示(r.ok ? `已重载 ${r.data.题目数} 题${r.data.已复制 ? ` · 已自动复制 ${r.data.已复制} 个题库到插件目录` : ''}` : r.error, r.ok); 刷新();
           } }, '重载题库')
         )
       ),
@@ -343,7 +344,7 @@ function UpdatePanel({ api, 提示, 版本 }) {
   const 进度状态 = 进行中 ? (progress?.阶段 || '') : '';
   const 进度说明 = 进行中 ? (progress?.说明 || `${进度状态} · ${百分比}%`) : '当前没有进行中的更新';
 
-  const 当前版 = 版本 || info?.当前版本 || '1.1.7';
+  const 当前版 = 版本 || info?.当前版本 || '1.1.8';
   const 有新版 = !!(check?.版本 && check.版本 !== 当前版);
 
   return h('div', null,

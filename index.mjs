@@ -1,5 +1,5 @@
 /* ============================================================
- * GF-plugin-xiuxian —— 修仙答题助手 v1.1.3
+ * GF-plugin-xiuxian —— 修仙答题助手 v1.1.4
  * ------------------------------------------------------------
  * 逻辑：监听「出题机器人」发出的题目消息 → 从本地题库匹配答案 →
  *       自动回复「@被@的用户 修仙答N」，奖励由出题机器人算到该用户头上。
@@ -29,7 +29,7 @@ import {
 } from './lib/update-commands.mjs';
 import { 当前版本 as 运行时版本 } from './lib/update.mjs';
 
-const 版本 = '1.1.3';
+const 版本 = '1.1.4';
 const 日志前缀 = '[修仙答题]';
 const GROUP_TYPES = ['GROUP_MESSAGE_CREATE', 'GROUP_AT_MESSAGE_CREATE'];
 

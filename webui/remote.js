@@ -193,7 +193,7 @@ export default function XiuxianConsole(props) {
         (数据?.题库数 || 0) > 0
           ? h('div', { className: 'quote', style: { color: 'var(--ok)' } }, `✓ 已检测到题库：${数据.题库数} 题`)
           : h('div', { className: 'quote', style: { color: 'var(--warn)' } },
-            '⚠ 未检测到题库。请把题库 json 放到插件目录 data/ 下（发布包不含题库），然后点「重载题库」。'),
+            '⚠ 未检测到题库。请把题库 json 放到插件 data/ 目录，文件名以 xiuxian_title 开头（可多个，发布包不含题库），然后点「重载题库」。'),
         (数据?.题库文件?.length ? 数据.题库文件 : ['（没有题库文件）']).map((f, i) => h('div', { className: 'quote', key: i }, f)),
         (数据?.题库错误?.length ? h('div', { className: 'quote' }, '⚠ ' + 数据.题库错误.join('；')) : null),
         h('div', { className: 'row' },
@@ -330,7 +330,7 @@ function UpdatePanel({ api, 提示, 版本 }) {
 
   return h('div', null,
     h('h1', { className: 'page-title' }, '在线更新'),
-    h('p', { className: 'page-sub' }, `当前版本 v${版本 || info?.当前版本 || '1.1.4'} · 官方签名验证`),
+    h('p', { className: 'page-sub' }, `当前版本 v${版本 || info?.当前版本 || '1.1.5'} · 官方签名验证`),
 
     // 实时进度条
     h('div', { className: 'panel' },

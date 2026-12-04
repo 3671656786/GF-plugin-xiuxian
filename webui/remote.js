@@ -238,7 +238,7 @@ export default function XiuxianConsole(props) {
       )
     );
   } else if (当前页 === 'update') {
-    内容 = h('UpdatePanel', { api, 提示, 版本: 数据?.当前版本 });
+    内容 = h(UpdatePanel, { api, 提示, 版本: 数据?.当前版本 });
   } else {
     内容 = h('div', null,
       h('h1', { className: 'page-title' }, '账号'),
@@ -330,7 +330,7 @@ function UpdatePanel({ api, 提示, 版本 }) {
 
   return h('div', null,
     h('h1', { className: 'page-title' }, '在线更新'),
-    h('p', { className: 'page-sub' }, `当前版本 v${版本 || info?.当前版本 || '1.1.5'} · 官方签名验证`),
+    h('p', { className: 'page-sub' }, `当前版本 v${版本 || info?.当前版本 || '1.1.6'} · 官方签名验证`),
 
     // 实时进度条
     h('div', { className: 'panel' },

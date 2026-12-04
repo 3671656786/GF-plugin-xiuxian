@@ -2,7 +2,7 @@
   "name": "GF-plugin-xiuxian",
   "displayName": "修仙答题助手",
   "author": "天道化逍遥",
-  "version": "1.1.5",
+  "version": "1.1.6",
   "entry": "index.mjs",
   "description": "QQ 官方机器人答题助手：监听出题机器人发出的题目，从本地题库匹配答案，自动回复修仙答N；多用户会话隔离，网页控制台管理题库与开关"
 }

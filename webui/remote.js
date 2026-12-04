@@ -247,6 +247,16 @@ export default function XiuxianConsole(props) {
       h('div', { className: 'panel', style: { marginTop: 14 } },
         h('h3', null, '识别关键词'),
         h('div', { className: 'quote' }, (cfg.关键词 || []).join(' / ') || '请听题 / 游戏开始啦')
+      ),
+      h('div', { className: 'panel', style: { marginTop: 14 } },
+        h('h3', null, '调试日志'),
+        h('label', { className: 'switch' },
+          h('input', { type: 'checkbox', checked: cfg.调试日志 === true,
+            onChange: async (e) => {
+              const r = await api('/config', 'POST', { 调试日志: e.target.checked });
+              提示(r.ok ? (e.target.checked ? '调试日志已开启，控制台会输出每题详情' : '调试日志已关闭') : r.error, r.ok); 刷新();
+            } }), '输出高频答题日志'),
+        h('div', { className: 'quote' }, '默认关闭：命中/未命中/重复跳过等高频日志不输出，避免框架控制台刷屏。排查问题时临时开启。')
       )
     );
   } else if (当前页 === 'update') {
@@ -344,7 +354,7 @@ function UpdatePanel({ api, 提示, 版本 }) {
   const 进度状态 = 进行中 ? (progress?.阶段 || '') : '';
   const 进度说明 = 进行中 ? (progress?.说明 || `${进度状态} · ${百分比}%`) : '当前没有进行中的更新';
 
-  const 当前版 = 版本 || info?.当前版本 || '1.1.9';
+  const 当前版 = 版本 || info?.当前版本 || '1.2.0';
   const 有新版 = !!(check?.版本 && check.版本 !== 当前版);
 
   return h('div', null,

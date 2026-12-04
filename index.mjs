@@ -1,5 +1,5 @@
 /* ============================================================
- * GF-plugin-xiuxian —— 修仙答题助手 v1.1.1
+ * GF-plugin-xiuxian —— 修仙答题助手 v1.1.2
  * ------------------------------------------------------------
  * 逻辑：监听「出题机器人」发出的题目消息 → 从本地题库匹配答案 →
  *       自动回复「@被@的用户 修仙答N」，奖励由出题机器人算到该用户头上。
@@ -21,17 +21,22 @@ import { 读配置, 写配置, 读统计, 加统计, 记匹配方式 } from './l
 import { 注册网页后台 } from './lib/web-console.mjs';
 import { 主菜单, 帮助文本, 状态文本 } from './lib/ui.mjs';
 import {
+  标记请求开始, 耗时后缀, 艾特, 主菜单按钮, 更新按钮,
+} from './lib/reply.mjs';
+import {
   检查更新 as 检查更新命令, 确认更新 as 确认更新命令,
   切换更新源, 设置令牌, 取消更新,
 } from './lib/update-commands.mjs';
 import { 当前版本 as 运行时版本 } from './lib/update.mjs';
 
-const 版本 = '1.1.1';
+const 版本 = '1.1.2';
 const 日志前缀 = '[修仙答题]';
 const GROUP_TYPES = ['GROUP_MESSAGE_CREATE', 'GROUP_AT_MESSAGE_CREATE'];
 
 let 题库 = null;
-let 目标用户缓存 = '';   // 最近一次识别到的出题机器人 openid
+// 按【群】隔离的最近出题方缓存：绝不能用全局单值，否则 A 群的出题方会串到 B 群的
+// 「答题设置出题方」指令上，造成跨群泄露。
+const 出题方缓存 = new Map();  // 群ID -> 出题机器人 openid
 const seqByMsg = new Map();
 
 function R(v) { return String(v ?? '').trim(); }
@@ -81,8 +86,9 @@ function 是出题消息(event, cfg) {
 async function 发答案(ctx, event, 目标openid, 答案) {
   const gid = 群ID(event);
   const target = gid ? `/v2/groups/${gid}/messages` : `/v2/users/${R(event?.author?.user_openid)}/messages`;
-  const at标签 = 目标openid ? `<qqbot-at-user id="${目标openid}" /> ` : '';
-  const 内容 = `${at标签}${答案}`;
+  const at标签 = 艾特(目标openid);
+  // 耗时后缀（响应用时/回复耗时）仿 wenda/xjyl；答案保持极简，不抢答题窗口
+  const 内容 = `${at标签 ? at标签 + ' ' : ''}${答案}${耗时后缀(event.id)}`;
 
   const 体 = {
     content: '1',
@@ -134,19 +140,22 @@ const 指令表 = {
   设置令牌: /^(?:答题设置令牌|答题令牌)(?:#([\s\S]+))?$/u,
 };
 
-/** 通用指令发送器：菜单/帮助类走 Markdown（蓝链可点），其余纯文本 */
-async function 发指令回复(ctx, event, 文本, 用MD = false) {
+/** 通用指令发送器：菜单/帮助类走 Markdown（蓝链可点），其余纯文本；带耗时后缀与底部按钮 */
+async function 发指令回复(ctx, event, 文本, 用MD = false, 键盘 = null) {
   const gid = 群ID(event);
   const target = gid ? `/v2/groups/${gid}/messages` : `/v2/users/${R(event?.author?.user_openid)}/messages`;
-  const 体 = 用MD
-    ? { content: '1', msg_type: 2, markdown: { content: 文本 }, msg_id: event.id, msg_seq: nextSeq(event.id) }
-    : { content: 文本, msg_type: 0, msg_id: event.id, msg_seq: nextSeq(event.id) };
+  const 正文 = 文本 + 耗时后缀(event.id);
+  const md = 用MD || /<qqbot-cmd-input|<qqbot-at-user/.test(正文);
+  const 体 = md
+    ? { content: '1', msg_type: 2, markdown: { content: 正文 }, msg_id: event.id, msg_seq: nextSeq(event.id) }
+    : { content: 正文, msg_type: 0, msg_id: event.id, msg_seq: nextSeq(event.id) };
+  if (键盘) 体.keyboard = 键盘;
   try { await ctx.actions.call(target, 体); return true; }
   catch (e) {
     ctx.logger?.warn?.(`${日志前缀} 指令回复失败：${e?.message || e}`);
-    // 降级：去掉 msg_id 重试一次
+    // 降级：去掉 msg_id 与 keyboard 重试一次
     try {
-      delete 体.msg_id; delete 体.msg_seq;
+      delete 体.msg_id; delete 体.msg_seq; delete 体.keyboard;
       await ctx.actions.call(target, 体);
       return true;
     } catch (e2) { ctx.logger?.error?.(`${日志前缀} 指令回复降级也失败：${e2?.message || e2}`); return false; }
@@ -161,8 +170,8 @@ async function 处理指令(ctx, event, cfg) {
     .trim();
   if (!原文) return false;
 
-  // 在线更新类指令：交给 update-commands 处理（自己发消息）
-  const 发送 = (文本) => 发指令回复(ctx, event, 文本, true);
+  // 在线更新类指令：交给 update-commands 处理（自己发消息），带更新按钮
+  const 发送 = (文本) => 发指令回复(ctx, event, 文本, true, 更新按钮());
   if (指令表.检查更新.test(原文)) { await 检查更新命令(ctx, event, 发送); return true; }
   if (指令表.更新插件.test(原文)) { await 检查更新命令(ctx, event, 发送); return true; }
   if (指令表.确认更新.test(原文)) {
@@ -184,6 +193,7 @@ async function 处理指令(ctx, event, cfg) {
 
   let 回复 = '';
   let 用MD = false;
+  let 键盘 = null;
   if (指令表.菜单.test(原文)) {
     const s = 读统计(ctx);
     回复 = 主菜单({
@@ -192,6 +202,7 @@ async function 处理指令(ctx, event, cfg) {
       版本: 运行时版本(ctx, 版本),
     });
     用MD = true;
+    键盘 = 主菜单按钮();
   } else if (指令表.状态.test(原文)) {
     const s = 读统计(ctx);
     回复 = 状态文本({ 题库数: 题库?.题目数 || 0, 题库文件数: 题库?.报告?.文件?.length || 0, 题库错误: 题库?.报告?.错误?.length ? '⚠ ' + 题库.报告.错误.join('；') : '题库状态正常' }, s);
@@ -202,10 +213,12 @@ async function 处理指令(ctx, event, cfg) {
   } else if (指令表.开关.test(原文)) {
     const 开 = /开启|开$/.test(原文);
     写配置(ctx, { 启用: 开 });
-    回复 = `## 答题已${开 ? '开启' : '关闭'}\n> 自动答题：${开 ? '运行中' : '已暂停'}`;
+    const 题数 = Number(题库?.题目数) || 0;
+    回复 = `## 答题已${开 ? '开启' : '关闭'}\n> 自动答题：${开 ? '运行中' : '已暂停'}\n> 题库：${题数 > 0 ? `✓ 已检测到 ${题数} 题` : '⚠ 未检测到题库 — 请先放题库到 data/ 并发「答题重载」'}`;
   } else if (指令表.帮助.test(原文)) {
     回复 = 帮助文本();
     用MD = true;
+    键盘 = 主菜单按钮();
   } else if (指令表.设出题方.test(原文)) {
     const m = 指令表.设出题方.exec(原文);
     let id = m && m[1] ? R(m[1]) : '';
@@ -213,7 +226,8 @@ async function 处理指令(ctx, event, cfg) {
       const mentions = Array.isArray(event?.mentions) ? event.mentions : [];
       id = R(mentions.find((x) => x?.bot === true)?.member_openid || mentions[0]?.member_openid);
     }
-    if (!id && 目标用户缓存) id = 目标用户缓存;
+    // 只取【本群】的出题方缓存，杜绝跨群串数据
+    if (!id) id = 出题方缓存.get(群ID(event)) || '';
     if (!id) {
       回复 = '> 请 @ 出题机器人后发此指令，或附上 openid：`答题设置出题方#openid`';
     } else {
@@ -225,7 +239,7 @@ async function 处理指令(ctx, event, cfg) {
   } else {
     return false;
   }
-  await 发指令回复(ctx, event, 回复, 用MD);
+  await 发指令回复(ctx, event, 回复, 用MD, 键盘);
   return true;
 }
 
@@ -258,6 +272,8 @@ async function plugin_onmessage(ctx, event) {
   try {
     const t = String(event.t || '');
     if (!GROUP_TYPES.includes(t)) return;
+    // 登记耗时起点（按 msg_id 隔离，多用户并发不串）
+    标记请求开始(event);
 
     // 注意：这里【不能】过滤 author.bot===true —— 出题机器人正是我们要监听的对象。
     // 只排除「自己」发的消息，防止自问自答。
@@ -281,7 +297,7 @@ async function plugin_onmessage(ctx, event) {
 
     // 来源识别
     if (!是出题消息(event, cfg)) { 加统计(ctx, '排除'); return; }
-    目标用户缓存 = from;
+    出题方缓存.set(gid, from);
 
     加统计(ctx, '收到');
 

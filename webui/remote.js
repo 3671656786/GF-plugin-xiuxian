@@ -36,6 +36,12 @@ const CSS = `.xx-admin{--ink:#0b1220;--text:#0f172a;--heading:#1e293b;--muted:#6
 .xx-admin .stat-card{display:flex;flex-direction:column;gap:4px}
 .xx-admin .stat-card .label{color:#475569;font-size:13px;font-weight:600}
 .xx-admin .stat-card .value{font-size:1.5rem;font-weight:800;color:#0d9488;font-variant-numeric:tabular-nums;line-height:1.2}
+.xx-admin .inline-label{color:#475569;font-size:13px;font-weight:600;white-space:nowrap}
+.xx-admin .stat-table{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.xx-admin .stat-row{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;background:#0f172a08;border-radius:8px;font-size:12px;line-height:1.6}
+.xx-admin .stat-row .stat-label{flex:0 0 76px;font-weight:700;color:#0d9488}
+.xx-admin .stat-row .stat-val{flex:1;color:#475569;word-break:break-all}
+@media(max-width:820px){.xx-admin .stat-row{flex-direction:column;gap:2px}.xx-admin .stat-row .stat-label{flex:none}}
 .xx-admin .panel h3{margin:0 0 12px;font-size:1.02rem;font-weight:700;color:#1e293b}
 .xx-admin .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
 .xx-admin .quote{color:var(--muted);background:#0f172a0d;border-left:3px solid var(--accent-2);padding:8px 10px;border-radius:0 8px 8px 0;font-size:12px;line-height:1.6}
@@ -105,6 +111,7 @@ export default function XiuxianConsole(props) {
   const [密码, set密码] = useState('');
   const [当前页, set当前页] = useState('overview');
   const [数据, set数据] = useState(null);
+  const [选中群, set选中群] = useState('');   // 统计下拉选中的群，''=仅全局
   const [toast, setToast] = useState(null);
 
   const 提示 = useCallback((msg, ok = true) => {
@@ -181,16 +188,43 @@ export default function XiuxianConsole(props) {
 
   let 内容 = null;
   if (当前页 === 'overview') {
-    const s = 数据?.统计 || {};
+    const snap = 数据?.统计快照 || {};
+    const 群列表 = snap.群列表 || [];
+    const 群快照 = 选中群 ? (数据?.群快照?.[选中群] || {}) : null;
+    const 显示 = 群快照 || snap;
+    const c = (x) => x || {};
     内容 = h('div', null,
       h('h1', { className: 'page-title' }, '总览'),
-      h('p', { className: 'page-sub' }, '题库与今日答题统计'),
+      h('p', { className: 'page-sub' }, '题库与答题统计（历史全局 / 历史本群 / 当日全局 / 当日本群）'),
       h('div', { className: 'stats' },
         ...[
-          ['题库题数', 数据?.题库数 || 0], ['今日收到', s.收到 || 0],
-          ['今日命中', s.命中 || 0], ['未命中', s.未命中 || 0],
+          ['题库题数', 数据?.题库数 || 0],
+          ['历史全局·命中', c(snap.历史全局).命中 || 0],
+          ['当日全局·命中', c(snap.当日全局).命中 || 0],
+          ['当日本群·命中', c(群快照?.当日本群).命中 || 0],
         ].map(([label, v]) => h('div', { className: 'stat-card', key: label },
           h('span', { className: 'label' }, label), h('span', { className: 'value' }, String(v))))
+      ),
+      h('div', { className: 'panel' },
+        h('h3', null, '答题统计'),
+        h('div', { className: 'row' },
+          h('label', { className: 'inline-label' }, '查看群：'),
+          h('select', { value: 选中群, onChange: (e) => set选中群(e.target.value) },
+            h('option', { value: '' }, '全局（不含本群维度）'),
+            ...群列表.map((gid) => h('option', { key: gid, value: gid }, gid.slice(0, 12) + '…')))
+        ),
+        h('div', { className: 'stat-table' },
+          ...[
+            ['历史全局', snap.历史全局], ['当日全局', snap.当日全局],
+            ['历史本群', 群快照?.历史本群], ['当日本群', 群快照?.当日本群],
+          ].map(([label, x]) => h('div', { className: 'stat-row', key: label },
+            h('span', { className: 'stat-label' }, label),
+            h('span', { className: 'stat-val' }, x
+              ? `收到 ${c(x).收到 || 0} · 命中 ${c(x).命中 || 0} · 未命中 ${c(x).未命中 || 0} · 发送 ${c(x).发送 || 0} · 失败 ${c(x).失败 || 0}`
+              : '—（未选择群）')))
+        ),
+        h('div', { className: 'quote', style: { marginTop: 8 } },
+          `统计日期 ${snap.日期 || '—'}　·　记录群数 ${群列表.length}`)
       ),
       h('div', { className: 'panel' },
         h('h3', null, '题库放置位置（重要）'),
@@ -217,10 +251,10 @@ export default function XiuxianConsole(props) {
         )
       ),
       h('div', { className: 'panel', style: { marginTop: 14 } },
-        h('h3', null, '匹配明细'),
+        h('h3', null, '匹配明细（当日全局）'),
         h('div', { className: 'quote' },
-          `精确 ${s.匹配方式?.精确 || 0} · 包含 ${s.匹配方式?.包含 || 0} · 相似 ${s.匹配方式?.相似 || 0}`),
-        h('div', { className: 'quote' }, `发送 ${s.发送 || 0} · 失败 ${s.失败 || 0}`)
+          `精确 ${c(snap.当日全局?.匹配方式).精确 || 0} · 包含 ${c(snap.当日全局?.匹配方式).包含 || 0} · 相似 ${c(snap.当日全局?.匹配方式).相似 || 0} · 全文 ${c(snap.当日全局?.匹配方式).全文 || 0}`),
+        h('div', { className: 'quote' }, `发送 ${c(snap.当日全局).发送 || 0} · 失败 ${c(snap.当日全局).失败 || 0}`)
       )
     );
   } else if (当前页 === 'config') {
@@ -247,6 +281,18 @@ export default function XiuxianConsole(props) {
       h('div', { className: 'panel', style: { marginTop: 14 } },
         h('h3', null, '识别关键词'),
         h('div', { className: 'quote' }, (cfg.关键词 || []).join(' / ') || '请听题 / 游戏开始啦')
+      ),
+      h('div', { className: 'panel', style: { marginTop: 14 } },
+        h('h3', null, '最高权限者（主人）'),
+        h('div', { className: 'row' },
+          h('input', { id: 'ownerOpenid', defaultValue: cfg.主人openid || '', placeholder: '主人 openid', style: { flex: 1 } }),
+          h('button', { className: 'btn btn-solid', onClick: async () => {
+            const v = (document.getElementById('ownerOpenid')?.value || '').trim();
+            const r = await api('/config', 'POST', { 主人openid: v });
+            提示(r.ok ? '最高权限者已保存' : r.error, r.ok); 刷新();
+          } }, '保存')
+        ),
+        h('div', { className: 'quote' }, '只有此 openid 能在群里发「答题开启/关闭」切换本群开关。留空则恢复默认值。')
       ),
       h('div', { className: 'panel', style: { marginTop: 14 } },
         h('h3', null, '调试日志'),
@@ -365,7 +411,7 @@ function UpdatePanel({ api, 提示, 版本 }) {
     : 刚结束 ? (progress?.错误 || `${progress?.阶段} · ${progress?.说明 || ''}`)
       : '当前没有进行中的更新';
 
-  const 当前版 = 版本 || info?.当前版本 || '1.2.1';
+  const 当前版 = 版本 || info?.当前版本 || '1.2.2';
   const 有新版 = !!(check?.版本 && check.版本 !== 当前版);
 
   return h('div', null,

@@ -1,5 +1,14 @@
 # 更新日志
 
+## v1.1.5
+
+- **模块化重构（仿星甲）**：入口 index.mjs 只做装配导出，实现拆到 lib/state.mjs（共享状态）、lib/core.mjs（发送器/题库重载）、lib/commands.mjs（指令）、lib/hooks.mjs（生命周期），单点问题不再牵连全部逻辑。
+- **修复 Markdown 渲染**：所有指令回复统一走 msg_type=2，截图中「## 题库已重载」显示成纯文本的问题已修。
+- **修复蓝色艾特与底部按钮**：指令回复 @ 触发者；官方 keyboard 按 `{ content: 键盘 }` 正确包装，菜单/帮助/更新页按钮可显示。
+- **题库改前缀识别、可放多个**：data/ 下文件名以 `xiuxian_title` 开头的 `.json` / `.dat` 都会加载，其他文件忽略；显著标明文件名要求。
+- **更新打戳**：新增 `.workbuddy/tools/stamp-xiuxian.mjs`，发布前自动给所有模块 import 打统一时间戳，强制宿主重载整棵模块图（仿星甲）。
+- 发布白名单与包体校验清单同步新增 state/core/commands/hooks 四个模块。
+
 ## v1.1.4
 
 - 移除 README 与插件文档里的「二次开发 / 原仓库地址」声明。

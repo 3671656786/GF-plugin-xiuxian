@@ -458,7 +458,7 @@ function UpdatePanel({ api, 提示, 版本 }) {
     : 刚结束 ? (progress?.错误 || `${progress?.阶段} · ${progress?.说明 || ''}`)
       : '当前没有进行中的更新';
 
-  const 当前版 = 版本 || info?.当前版本 || '1.2.6';
+  const 当前版 = 版本 || info?.当前版本 || '1.2.7';
   const 有新版 = !!(check?.版本 && check.版本 !== 当前版);
 
   return h('div', null,

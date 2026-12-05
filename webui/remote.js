@@ -258,6 +258,12 @@ export default function XiuxianConsole(props) {
         h('div', { className: 'quote' },
           `精确 ${c(snap.当日全局?.匹配方式).精确 || 0} · 包含 ${c(snap.当日全局?.匹配方式).包含 || 0} · 相似 ${c(snap.当日全局?.匹配方式).相似 || 0} · 全文 ${c(snap.当日全局?.匹配方式).全文 || 0}`),
         h('div', { className: 'quote' }, `发送 ${c(snap.当日全局).发送 || 0} · 失败 ${c(snap.当日全局).失败 || 0}`)
+      ),
+      h('div', { className: 'panel', style: { marginTop: 14 } },
+        h('h3', null, '采集题库（xiuxian_date.json）'),
+        h('div', { className: 'quote' },
+          `题目 ${数据?.采集题库?.题目数 || 0} 题 · 含选项 ${数据?.采集题库?.有选项数 || 0} 题 · 回复方式 ${数据?.配置?.回复方式 || 4}`),
+        h('div', { className: 'quote' }, '由「开始采集题目」自动写入；本群开启新题库后，答题优先查这里再查旧题库。')
       )
     );
   } else if (当前页 === 'config') {
@@ -295,7 +301,45 @@ export default function XiuxianConsole(props) {
             提示(r.ok ? '最高权限者已保存' : r.error, r.ok); 刷新();
           } }, '保存')
         ),
-        h('div', { className: 'quote' }, '只有此 openid 能在群里发「答题开启/关闭」切换本群开关。留空则恢复默认值。')
+        h('div', { className: 'quote' }, '只有此 openid 能在群里发「答题开启/关闭」「开始采集题目」等主人指令。留空则恢复默认值。')
+      ),
+      h('div', { className: 'panel', style: { marginTop: 14 } },
+        h('h3', null, '出题机器人（采集目标）'),
+        h('div', { className: 'row' },
+          h('input', { id: 'botOpenid', defaultValue: cfg.出题机器人openid || '', placeholder: '出题机器人 openid', style: { flex: 1 } }),
+          h('button', { className: 'btn btn-solid', onClick: async () => {
+            const v = (document.getElementById('botOpenid')?.value || '').trim();
+            const r = await api('/config', 'POST', { 出题机器人openid: v });
+            提示(r.ok ? '出题机器人已保存' : r.error, r.ok); 刷新();
+          } }, '保存')
+        ),
+        h('div', { className: 'quote' }, '采集时主动 @ 此机器人发「开始答题」申请题目。默认 FBFFE6DF6BB68AF85B4B184ED1452271，留空恢复默认。')
+      ),
+      h('div', { className: 'panel', style: { marginTop: 14 } },
+        h('h3', null, '本机器人（自身 openid）'),
+        h('div', { className: 'row' },
+          h('input', { id: 'selfOpenid', defaultValue: cfg.本机器人openid || '', placeholder: '本机器人 openid', style: { flex: 1 } }),
+          h('button', { className: 'btn btn-solid', onClick: async () => {
+            const v = (document.getElementById('selfOpenid')?.value || '').trim();
+            const r = await api('/config', 'POST', { 本机器人openid: v });
+            提示(r.ok ? '本机器人 openid 已保存' : r.error, r.ok); 刷新();
+          } }, '保存')
+        ),
+        h('div', { className: 'quote' }, '采集时排除自身消息，确保只 @ 出题机器人本人、不把自己发的消息当题目采集。默认 6A511E72CB258111C323EBD3EE3A081B，留空恢复默认。')
+      ),
+      h('div', { className: 'panel', style: { marginTop: 14 } },
+        h('h3', null, '回复方式'),
+        h('div', { className: 'row' },
+          h('select', { value: String(cfg.回复方式 || 4), onChange: async (e) => {
+            const r = await api('/config', 'POST', { 回复方式: Number(e.target.value) });
+            提示(r.ok ? '回复方式已保存' : r.error, r.ok); 刷新();
+          } },
+            h('option', { value: '1' }, '1 · 问题+答案'),
+            h('option', { value: '2' }, '2 · 问题+答案+选项'),
+            h('option', { value: '3' }, '3 · 答案+选项'),
+            h('option', { value: '4' }, '4 · 选项（默认）')),
+        ),
+        h('div', { className: 'quote' }, '正常答题时的回复格式；匹配不到答案时自动降级为只发选项（方式4）。也可用聊天指令「答题回复方式#N」设置。')
       ),
       h('div', { className: 'panel', style: { marginTop: 14 } },
         h('h3', null, '调试日志'),
@@ -414,7 +458,7 @@ function UpdatePanel({ api, 提示, 版本 }) {
     : 刚结束 ? (progress?.错误 || `${progress?.阶段} · ${progress?.说明 || ''}`)
       : '当前没有进行中的更新';
 
-  const 当前版 = 版本 || info?.当前版本 || '1.2.3';
+  const 当前版 = 版本 || info?.当前版本 || '1.2.4';
   const 有新版 = !!(check?.版本 && check.版本 !== 当前版);
 
   return h('div', null,

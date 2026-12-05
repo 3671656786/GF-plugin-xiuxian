@@ -337,9 +337,9 @@ export default function XiuxianConsole(props) {
             h('option', { value: '1' }, '1 · 问题+答案'),
             h('option', { value: '2' }, '2 · 问题+答案+选项'),
             h('option', { value: '3' }, '3 · 答案+选项'),
-            h('option', { value: '4' }, '4 · 选项（默认）')),
+            h('option', { value: '4' }, '4 · 答案（默认）')),
         ),
-        h('div', { className: 'quote' }, '正常答题时的回复格式；匹配不到答案时自动降级为只发选项（方式4）。也可用聊天指令「答题回复方式#N」设置。')
+        h('div', { className: 'quote' }, '正常答题时的回复格式（方式4只发答案）；匹配不到答案时自动降级为只发选项。也可用聊天指令「答题回复方式#N」设置。')
       ),
       h('div', { className: 'panel', style: { marginTop: 14 } },
         h('h3', null, '调试日志'),
@@ -458,7 +458,7 @@ function UpdatePanel({ api, 提示, 版本 }) {
     : 刚结束 ? (progress?.错误 || `${progress?.阶段} · ${progress?.说明 || ''}`)
       : '当前没有进行中的更新';
 
-  const 当前版 = 版本 || info?.当前版本 || '1.2.7';
+  const 当前版 = 版本 || info?.当前版本 || '1.2.8';
   const 有新版 = !!(check?.版本 && check.版本 !== 当前版);
 
   return h('div', null,

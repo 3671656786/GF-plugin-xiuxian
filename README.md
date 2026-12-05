@@ -1,6 +1,6 @@
 # GF-plugin-xiuxian · 修仙答题助手
 
-![version](https://img.shields.io/badge/version-1.3.7-blue)
+![version](https://img.shields.io/badge/version-1.3.8-blue)
 ![license](https://img.shields.io/badge/license-MIT-green)
 
 > QQ 官方机器人答题辅助插件。监听出题机器人发出的题目，从你自己的题库里匹配答案，自动回复答案，让奖励算到指定用户头上。
@@ -104,7 +104,7 @@
 
 ## 版本规则
 
-本插件采用**满十进一**：`1.3.7 → 1.3.8 → … → 1.3.7 → 1.3.8`。任何改动（功能 / 修 bug / 文案 / 配置）都要升版本号并发 Release，便于回退。
+本插件采用**满十进一**：`1.3.8 → 1.3.9 → … → 1.3.8 → 1.3.9`。任何改动（功能 / 修 bug / 文案 / 配置）都要升版本号并发 Release，便于回退。
 
 ## 许可
 

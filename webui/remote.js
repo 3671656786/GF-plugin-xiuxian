@@ -316,16 +316,30 @@ export default function XiuxianConsole(props) {
         h('div', { className: 'quote' }, '采集时主动 @ 此机器人发「开始答题」申请题目。默认 FBFFE6DF6BB68AF85B4B184ED1452271，留空恢复默认。')
       ),
       h('div', { className: 'panel', style: { marginTop: 14 } },
-        h('h3', null, '本机器人（自身 openid）'),
+        h('h3', null, '答题目标（出题机器人 @ 的人）'),
         h('div', { className: 'row' },
-          h('input', { id: 'selfOpenid', defaultValue: cfg.本机器人openid || '', placeholder: '本机器人 openid', style: { flex: 1 } }),
+          h('input', { id: 'targetOpenid', defaultValue: cfg.答题目标openid || '', placeholder: '答题目标 openid', style: { flex: 1 } }),
           h('button', { className: 'btn btn-solid', onClick: async () => {
-            const v = (document.getElementById('selfOpenid')?.value || '').trim();
-            const r = await api('/config', 'POST', { 本机器人openid: v });
-            提示(r.ok ? '本机器人 openid 已保存' : r.error, r.ok); 刷新();
+            const v = (document.getElementById('targetOpenid')?.value || '').trim();
+            const r = await api('/config', 'POST', { 答题目标openid: v });
+            提示(r.ok ? '答题目标已保存' : r.error, r.ok); 刷新();
           } }, '保存')
         ),
-        h('div', { className: 'quote' }, '采集时排除自身消息，确保只 @ 出题机器人本人、不把自己发的消息当题目采集。默认 6A511E72CB258111C323EBD3EE3A081B，留空恢复默认。')
+        h('div', { className: 'quote' }, '采集时只采集「出题机器人 @ 此人」的题目，出给别人的一律忽略。默认 6A511E72CB258111C323EBD3EE3A081B，留空恢复默认。')
+      ),
+      h('div', { className: 'panel', style: { marginTop: 14 } },
+        h('h3', null, '采集节奏（间隔）'),
+        h('div', { className: 'row' },
+          h('input', { id: 'applyGap', type: 'number', min: 0, defaultValue: cfg.采集申请间隔 ?? 8000, placeholder: '申请间隔毫秒', style: { flex: 1 } }),
+          h('input', { id: 'answerGap', type: 'number', min: 0, defaultValue: cfg.采集答题间隔 ?? 3000, placeholder: '答题间隔毫秒', style: { flex: 1 } }),
+          h('button', { className: 'btn btn-solid', onClick: async () => {
+            const a = Number(document.getElementById('applyGap')?.value) || 0;
+            const b = Number(document.getElementById('answerGap')?.value) || 0;
+            const r = await api('/config', 'POST', { 采集申请间隔: a, 采集答题间隔: b });
+            提示(r.ok ? '采集间隔已保存' : r.error, r.ok); 刷新();
+          } }, '保存')
+        ),
+        h('div', { className: 'quote' }, '每轮【开始答题】申请间隔默认 8000 毫秒（8 秒），每题作答间隔默认 3000 毫秒（3 秒）。太快出题机器人识别不过来会误判超时。')
       ),
       h('div', { className: 'panel', style: { marginTop: 14 } },
         h('h3', null, '回复方式'),
@@ -458,7 +472,7 @@ function UpdatePanel({ api, 提示, 版本 }) {
     : 刚结束 ? (progress?.错误 || `${progress?.阶段} · ${progress?.说明 || ''}`)
       : '当前没有进行中的更新';
 
-  const 当前版 = 版本 || info?.当前版本 || '1.2.8';
+  const 当前版 = 版本 || info?.当前版本 || '1.2.9';
   const 有新版 = !!(check?.版本 && check.版本 !== 当前版);
 
   return h('div', null,

@@ -1,7 +1,7 @@
 {
   "name": "GF-plugin-xiuxian",
   "plugin": "修仙答题助手",
-  "version": "1.2.6",
+  "version": "1.2.7",
   "type": "module",
   "main": "index.mjs",
   "webuiModule": "webui/remote.js",

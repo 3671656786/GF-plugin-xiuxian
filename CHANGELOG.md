@@ -1,5 +1,13 @@
 # 更新日志
 
+## v1.3.9（跨系统兼容）
+
+- **修复 Ubuntu 在线更新找不到安装源**：`解析安装源目录` 原用 `split(/[\\/]+/).join(path.sep)` 手动重组路径，Linux 绝对路径 `/home/...` 会丢根 `/` 变相对路径。改为 `path.resolve` + `path.dirname` 逐级上溯、用 `path.basename` 比对 `plugins_two`/`plugins`，保留根语义；新增回归断言。
+- **发布工具跨平台**：去掉硬编码 `E:\kakake-0.6.10` 盘符，改用 `fileURLToPath(import.meta.url)` 从脚本自身位置推导项目根（publish/stamp/test 三脚本）；git 的 `schannel` SSL 后端按 `process.platform === 'win32'` 条件设置，非 Windows 用系统默认并自动清理从 Windows 拷来的残留配置。
+- **新增《跨平台兼容说明.md》**：列出已消除的 OS 依赖、两系统运行前置条件、Ubuntu/Windows 各自验证清单与注意事项。
+- 插件运行时代码经全面扫描：零硬编码盘符、零 `process.env`/`child_process` 依赖，路径全走 `path` API，换行符统一 `\n`。
+- 冒烟测试扩至 155 项。
+
 ## v1.3.8
 
 - **修复重复题统计**：出题机器人题库有限，同一道题会反复出现。之前「收录题目」把重复题（变更='不变'）误算成新增——现在只有 `变更='新增'` 才计入收录、`'更新'` 才计入更正，`'不变'` 都不计。「回答题目」按每次作答计数（含重复题，答对答错都算），不受影响。
